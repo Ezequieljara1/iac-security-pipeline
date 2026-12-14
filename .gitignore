@@ -1,0 +1,11 @@
+build/
+*.sarif
+checkov-*.json
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.env
+.env*
+*.pem
+*.key

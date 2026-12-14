@@ -1,0 +1,85 @@
+name: DevSecOps IaC pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CHECKOV_VERSION: "3.4.15"
+  # Excepciones justificadas (ver docs/checkov-exceptions.md)
+  ACCEPTED_CHECKS: "CKV_AZURE_59,CKV_AZURE_189"
+
+jobs:
+  scan-secure:
+    name: "Gate: plantilla corregida debe pasar"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compilar Bicep a ARM
+        run: |
+          mkdir -p build/secure
+          az bicep build --file examples/secure/main.bicep --outfile build/secure/main.json
+      - name: Instalar Checkov
+        run: pip install "checkov==${CHECKOV_VERSION}"
+      - name: Escanear (falla ante hallazgos no justificados)
+        run: |
+          checkov -d build/secure --framework arm --compact \
+            --skip-check "${ACCEPTED_CHECKS}"
+
+  detect-insecure:
+    name: "Prueba de detección: plantilla insegura debe ser detectada"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compilar Bicep a ARM
+        run: |
+          mkdir -p build/insecure
+          az bicep build --file examples/insecure/main.bicep --outfile build/insecure/main.json
+      - name: Instalar Checkov
+        run: pip install "checkov==${CHECKOV_VERSION}"
+      - name: Escanear (se esperan hallazgos; el exit code de Checkov se ignora)
+        run: |
+          checkov -d build/insecure --framework arm -o json > checkov-insecure.json || true
+      - name: Verificar que se detectaron los problemas sembrados
+        run: python scripts/assert_findings.py checkov-insecure.json examples/insecure/expected_findings.txt
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Detección sobre plantilla insegura"
+            python - <<'PY'
+          import json
+          d = json.load(open("checkov-insecure.json"))
+          d = d if isinstance(d, dict) else d[0]
+          s = d["summary"]
+          print(f"- Checks pasados: {s['passed']}")
+          print(f"- Checks fallidos (esperado): {s['failed']}")
+          PY
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checkov-insecure-report
+          path: checkov-insecure.json
+
+  secrets-scan:
+    name: Gitleaks (detección de secretos)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

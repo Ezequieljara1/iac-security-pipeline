@@ -41,24 +41,35 @@ Excepciones aceptadas: [docs/checkov-exceptions.md](docs/checkov-exceptions.md).
 ## Probarlo en tu equipo
 Requiere Azure CLI con Bicep y Python 3.9 o superior. **No necesita suscripción de Azure.**
 
+Linux / macOS / Git Bash:
 ```bash
 pip install checkov
-az bicep build --file examples/insecure/main.bicep --outfile build/insecure/main.json
-checkov -d build/insecure --framework arm
-```
-
-PowerShell (crea la carpeta antes):
-```powershell
-New-Item -ItemType Directory -Force build\insecure, build\secure | Out-Null
+mkdir -p build/insecure build/secure
 az bicep build --file examples/insecure/main.bicep --outfile build/insecure/main.json
 az bicep build --file examples/secure/main.bicep --outfile build/secure/main.json
 checkov -d build/insecure --framework arm
 checkov -d build/secure --framework arm --skip-check CKV_AZURE_59,CKV_AZURE_189
 ```
 
+PowerShell (se usa `python -m checkov.main` porque con `pip install` en modo usuario el comando `checkov` suele quedar fuera del PATH):
+```powershell
+pip install checkov
+New-Item -ItemType Directory -Force build\insecure, build\secure | Out-Null
+az bicep build --file examples/insecure/main.bicep --outfile build/insecure/main.json
+az bicep build --file examples/secure/main.bicep --outfile build/secure/main.json
+python -m checkov.main -d build/insecure --framework arm
+python -m checkov.main -d build/secure --framework arm --skip-check CKV_AZURE_59,CKV_AZURE_189
+```
+
 Verificar la prueba de detección:
+
 ```bash
 checkov -d build/insecure --framework arm -o json > checkov-insecure.json
+python scripts/assert_findings.py checkov-insecure.json examples/insecure/expected_findings.txt
+```
+
+```powershell
+python -m checkov.main -d build/insecure --framework arm -o json 2>$null | Out-File -Encoding utf8 checkov-insecure.json
 python scripts/assert_findings.py checkov-insecure.json examples/insecure/expected_findings.txt
 ```
 

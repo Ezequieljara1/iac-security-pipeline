@@ -84,5 +84,3 @@ Para que el bloqueo sea obligatorio: *Settings → Rules → Rulesets* y exige q
 
 ## Autor
 **Exequiel Neptali Quispe Jara** · Cloud Security · Arequipa, Perú
-
-| [iac-security-pipeline](https://github.com/Ezequieljara1/iac-security-pipeline) | DevSecOps pipeline for Azure Bicep: an insecure template, its fixed version, a Checkov gate that must pass, and a regression test proving the scanner still detects the flaws. |
